@@ -1,0 +1,61 @@
+from django.urls import path
+
+from . import fieldwork_api, reports, resolution_api, views
+from .models import ResolutionOutcome
+
+
+urlpatterns = [
+    path("admin/analytics/", reports.Analytics.as_view(), name="api-admin-analytics"),
+    path("admin/audit-logs/", reports.AuditLog.as_view(), name="api-admin-audit-logs"),
+    path("geography/regions/", views.RegionDirectory.as_view(), name="api-geography-regions"),
+    path("geography/jurisdictions/", views.JurisdictionDirectory.as_view(), name="api-jurisdictions"),
+    path("jurisdictions/<int:jurisdiction>/grievance-categories/", views.CategoryDirectory.as_view(), name="api-grievance-categories"),
+    path("grievances/", views.GrievanceList.as_view(), name="api-grievances"),
+    path("grievances/<uuid:reference>/", views.GrievanceDetail.as_view(), name="api-grievance"),
+    path("grievances/<uuid:reference>/history/", views.GrievanceHistory.as_view(), name="api-grievance-history"),
+    path("grievances/<uuid:reference>/evidence/", views.EvidenceCollection.as_view(), name="api-grievance-evidence"),
+    path("grievance-evidence/", views.UploadEvidence.as_view(), name="api-grievance-upload"),
+    path("grievance-evidence/<uuid:reference>/", views.EvidenceDownload.as_view(), name="api-grievance-download"),
+    path("grievances/<uuid:reference>/duplicate-suggestions/", views.Suggestions.as_view(), name="api-duplicate-suggestions"),
+    path("grievances/<uuid:reference>/duplicate-decision/", views.DuplicateDecision.as_view(), name="api-duplicate-decision"),
+    path("officer/grievances/intake/", views.OfficerQueue.as_view(), name="api-officer-intake"),
+    path("grievances/<uuid:reference>/intake-review/", views.IntakeReview.as_view(), name="api-intake-review"),
+    path("grievances/<uuid:reference>/intake-rejection/", views.IntakeRejection.as_view(), name="api-intake-rejection"),
+    path("grievances/<uuid:reference>/rejection-options/", views.RejectionOptions.as_view(), name="api-rejection-options"),
+    path("admin/grievances/unresolved-routing/", views.AdministratorQueue.as_view(), name="api-unresolved-routing"),
+    path("admin/grievances/sla-review/", views.AdministratorQueue.as_view(sla_only=True), name="api-sla-review"),
+    path("admin/grievances/<uuid:reference>/retry-routing/", views.RetryRouting.as_view(), name="api-retry-routing"),
+    path("admin/grievance-config/<slug:resource>/", views.ConfigurationList.as_view(), name="api-grievance-config"),
+    path("admin/grievance-config/<slug:resource>/<int:pk>/", views.ConfigurationDetail.as_view(), name="api-grievance-config-detail"),
+    path("officer/grievances/fieldwork/", fieldwork_api.OfficerFieldworkQueue.as_view(), name="api-officer-fieldwork"),
+    path("officer/grievances/<uuid:reference>/eligible-field-workers/", fieldwork_api.EligibleWorkers.as_view(),
+         name="api-eligible-field-workers"),
+    path("grievances/<uuid:reference>/assignments/", fieldwork_api.AssignmentCollection.as_view(), name="api-assignments"),
+    path("grievances/<uuid:reference>/assignments/reassign/", fieldwork_api.Reassign.as_view(), name="api-reassign"),
+    path("grievances/<uuid:reference>/assignments/request-correction/", fieldwork_api.RequestCorrection.as_view(),
+         name="api-request-fieldwork-correction"),
+    path("field-worker/assignments/", fieldwork_api.WorkerTasks.as_view(), name="api-worker-tasks"),
+    path("field-worker/assignments/<uuid:reference>/", fieldwork_api.WorkerTask.as_view(), name="api-worker-task"),
+    path("field-worker/assignments/<uuid:reference>/evidence/", fieldwork_api.WorkerPhotos.as_view(),
+         name="api-worker-photos"),
+    path("field-worker/assignments/<uuid:reference>/evidence/<uuid:photo>/", fieldwork_api.WorkerPhotoDownload.as_view(),
+         name="api-worker-photo-download"),
+    path("notifications/", fieldwork_api.NotificationInbox.as_view(), name="api-notifications"),
+    path("notifications/<int:pk>/read/", fieldwork_api.NotificationRead.as_view(), name="api-notification-read"),
+    path("grievances/<uuid:reference>/verification/", resolution_api.VerificationDetail.as_view(), name="api-verification"),
+    path("grievances/<uuid:reference>/verification/approve/", resolution_api.Approve.as_view(), name="api-verify-approve"),
+    path("grievances/<uuid:reference>/resolution/", resolution_api.ResolutionDetail.as_view(), name="api-resolution"),
+    path("grievances/<uuid:reference>/resolution/confirm/", resolution_api.CitizenRespond.as_view(outcome=ResolutionOutcome.CONFIRMED),
+         name="api-resolution-confirm"),
+    path("grievances/<uuid:reference>/resolution/reject/", resolution_api.CitizenRespond.as_view(outcome=ResolutionOutcome.REJECTED),
+         name="api-resolution-reject"),
+    path("grievances/<uuid:reference>/resolution/<uuid:verification>/photos/<uuid:photo>/", resolution_api.CitizenPhoto.as_view(),
+         name="api-resolution-photo"),
+    path("admin/grievances/reopened-scope-review/", resolution_api.ReopenedScopeQueue.as_view(), name="api-reopened-scope-review"),
+    path("admin/grievances/<uuid:reference>/routing-transfers/", resolution_api.RoutingTransfers.as_view(), name="api-routing-transfers"),
+    *[
+        path(f"field-worker/assignments/<uuid:reference>/{action}/", fieldwork_api.WorkerAction.as_view(action=action),
+             name=f"api-worker-{action}")
+        for action in fieldwork_api.WorkerAction.operations
+    ],
+]
