@@ -1,6 +1,7 @@
 """Production configuration. Values come only from the process environment."""
 
 from pathlib import Path
+import ssl
 from urllib.parse import unquote, urlsplit
 
 from django.core.exceptions import ImproperlyConfigured
@@ -59,9 +60,14 @@ except ValueError:
 
 options = {"charset": "utf8mb4", "connect_timeout": 5, "read_timeout": 30, "write_timeout": 30,
            "isolation_level": "read committed"}
-# Set a CA path when certificate-verified TLS is required by the database host.
-if os.environ.get("MYSQL_SSL_CA"):
-    options.update(ssl={"ca": os.environ["MYSQL_SSL_CA"]}, ssl_mode="VERIFY_IDENTITY")
+# All production database connections must verify the CA and server hostname.
+# Render mounts this bundle at runtime; never copy it or credentials into images.
+ssl_ca = required("MYSQL_SSL_CA")
+try:
+    ssl.create_default_context(cafile=ssl_ca)
+except (OSError, ValueError):
+    raise ImproperlyConfigured("MYSQL_SSL_CA must identify a readable, valid PEM CA bundle.") from None
+options.update(ssl={"ca": ssl_ca}, ssl_mode="VERIFY_IDENTITY")
 DATABASES = {"default": {"ENGINE": "django.db.backends.mysql", **database,
                          "OPTIONS": options, "CONN_MAX_AGE": 0}}
 

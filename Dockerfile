@@ -16,9 +16,11 @@ RUN python -m venv /opt/venv \
     && /opt/venv/bin/pip install -r requirements-production.txt
 
 FROM python:3.12-slim-bookworm AS runtime
+# Render runtime secret files are readable by group 1000; keep the app non-root.
 RUN apt-get update && apt-get install -y --no-install-recommends libmariadb3 ca-certificates \
     && rm -rf /var/lib/apt/lists/* \
-    && useradd --uid 10001 --create-home app
+    && groupadd --gid 1000 runtime-secrets \
+    && useradd --uid 10001 --user-group --groups runtime-secrets --create-home app
 ENV PATH="/opt/venv/bin:$PATH" \
     PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 \
     DJANGO_SETTINGS_MODULE=config.settings.production \

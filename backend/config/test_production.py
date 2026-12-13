@@ -19,13 +19,18 @@ def environment():
     return {"DJANGO_SECRET_KEY": token_urlsafe(48), "DJANGO_ALLOWED_HOSTS": "demo.example.test",
             "DJANGO_CSRF_TRUSTED_ORIGINS": "https://demo.example.test",
             "DATABASE_URL": "mysql://runtime:fixture%21@database:3306/project",
+            "MYSQL_SSL_CA": "/etc/secrets/azure-mysql-ca.pem",
             "BREVO_API_KEY": "unit-test-placeholder", "DJANGO_DEFAULT_FROM_EMAIL": "sender@example.test"}
 
 
 class ProductionSettingsTests(SimpleTestCase):
     def load(self, values):
-        with patch.dict(os.environ, values, clear=True):
-            return run_module("config.settings.production")
+        # Configuration mapping is offline; invalid-bundle tests below use the
+        # real SSL parser. No driver connection is made by either path.
+        with patch.dict(os.environ, values, clear=True), patch("ssl.create_default_context") as validate_ca:
+            config = run_module("config.settings.production")
+            validate_ca.assert_called_once_with(cafile=values["MYSQL_SSL_CA"])
+            return config
 
     def test_valid_settings_are_secure_and_decode_database_url(self):
         config = self.load(environment())
@@ -39,7 +44,7 @@ class ProductionSettingsTests(SimpleTestCase):
         self.assertEqual(config["SECURE_PROXY_SSL_HEADER"], ("HTTP_X_FORWARDED_PROTO", "https"))
 
     def test_required_fields_fail_closed(self):
-        for key in ("DJANGO_SECRET_KEY", "DJANGO_ALLOWED_HOSTS", "DJANGO_CSRF_TRUSTED_ORIGINS", "BREVO_API_KEY", "DJANGO_DEFAULT_FROM_EMAIL"):
+        for key in ("DJANGO_SECRET_KEY", "DJANGO_ALLOWED_HOSTS", "DJANGO_CSRF_TRUSTED_ORIGINS", "MYSQL_SSL_CA", "BREVO_API_KEY", "DJANGO_DEFAULT_FROM_EMAIL"):
             values = environment()
             del values[key]
             with self.subTest(key=key), self.assertRaises(ImproperlyConfigured):
@@ -75,6 +80,42 @@ class ProductionSettingsTests(SimpleTestCase):
     def test_ambiguous_database_configuration_is_rejected(self):
         with self.assertRaises(ImproperlyConfigured):
             self.load({**environment(), "MYSQL_USER": "another"})
+
+    def test_database_url_also_requires_verified_tls(self):
+        options = self.load(environment())["DATABASES"]["default"]["OPTIONS"]
+        self.assertEqual(options["ssl_mode"], "VERIFY_IDENTITY")
+        self.assertEqual(options["ssl"], {"ca": environment()["MYSQL_SSL_CA"]})
+
+    def test_invalid_ca_bundles_fail_early_without_exposing_values(self):
+        with TemporaryDirectory() as directory:
+            invalid = Path(directory) / "invalid.pem"
+            invalid.write_text("not a certificate", encoding="ascii")
+            for path in (str(Path(directory) / "missing.pem"), directory, str(invalid), " "):
+                with self.subTest(path=path), patch.dict(os.environ, {**environment(), "MYSQL_SSL_CA": path}, clear=True):
+                    with self.assertRaises(ImproperlyConfigured) as caught:
+                        run_module("config.settings.production")
+                    self.assertIn("MYSQL_SSL_CA", str(caught.exception))
+                    self.assertNotIn("fixture", str(caught.exception))
+                    self.assertNotIn("not a certificate", str(caught.exception))
+
+    def test_azure_fields_reach_the_django_mysql_driver_without_connecting(self):
+        from django.db.backends.mysql.base import DatabaseWrapper
+
+        values = environment()
+        del values["DATABASE_URL"]
+        values.update(MYSQL_DATABASE="urban_affairs", MYSQL_USER="urban_app", MYSQL_PASSWORD="fixture",
+                      MYSQL_HOST="urban-affairs-db.mysql.database.azure.com", MYSQL_PORT="3306")
+        database = self.load(values)["DATABASES"]["default"]
+        with patch("MySQLdb.connect", side_effect=AssertionError("No live connections permitted")) as connect:
+            parameters = DatabaseWrapper(database, alias="offline_config_check").get_connection_params()
+        connect.assert_not_called()
+        self.assertEqual(parameters["host"], values["MYSQL_HOST"])
+        self.assertEqual(parameters["database"], "urban_affairs")
+        self.assertEqual(parameters["user"], "urban_app")
+        self.assertEqual(parameters["password"], "fixture")
+        self.assertEqual(parameters["port"], 3306)
+        self.assertEqual(parameters["ssl_mode"], "VERIFY_IDENTITY")
+        self.assertEqual(parameters["ssl"], {"ca": values["MYSQL_SSL_CA"]})
 
 
 @override_settings(ROOT_URLCONF="config.production_urls", ALLOWED_HOSTS=["testserver"])
@@ -128,7 +169,7 @@ class ProductionWSGIStackTests(SimpleTestCase):
             filename = root / relative
             filename.parent.mkdir(parents=True, exist_ok=True)
             filename.write_text("must not be served", encoding="utf8")
-        with patch.dict(os.environ, environment(), clear=True):
+        with patch.dict(os.environ, environment(), clear=True), patch("ssl.create_default_context"):
             config = run_module("config.settings.production")
         keys = (
             "MIDDLEWARE", "ROOT_URLCONF", "DEBUG", "ALLOWED_HOSTS",
