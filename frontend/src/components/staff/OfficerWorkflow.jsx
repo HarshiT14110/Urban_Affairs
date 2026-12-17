@@ -137,6 +137,7 @@ function AssignmentForm({ grievance, mode, write }) {
   const { reference, fieldwork_anchor: anchor } = grievance;
   const workers = useOfficerQuery(
     `officer/grievances/${encodeURIComponent(reference)}/eligible-field-workers/`,
+    { mode: "all" },
   );
   return (
     <form

@@ -153,7 +153,7 @@ function open(location, { initial = {}, attempts = [], evidence = [], override }
       case "officer/grievances/fieldwork/?page=1":
         return page(state.grievance.fieldwork_anchor ? [state.grievance] : []);
       case `officer/grievances/${reference}/eligible-field-workers/`:
-        return json([{ id: 6, first_name: "Asha", last_name: "Worker" }]);
+        return page([{ id: 6, first_name: "Asha", last_name: "Worker" }]);
       case path:
         return json(state.grievance);
       case path + "assignments/":
@@ -348,6 +348,41 @@ describe("Officer operations", () => {
       rejection_rule: 9,
       explanation: "Policy excludes this service.",
     });
+  });
+
+  it("shows an eligible worker from the backend's paginated response for a reviewed grievance", async () => {
+    const eligibilityPath = `officer/grievances/${reference}/eligible-field-workers/`;
+    const { requests } = open(detail, {
+      initial: { status: "intake_reviewed" },
+      override(endpoint) {
+        if (endpoint === eligibilityPath)
+          return page([{ id: 6, first_name: "Asha", last_name: "Worker" }], {
+            count: 2,
+            next: api + eligibilityPath + "?page=2",
+          });
+        if (endpoint === eligibilityPath + "?page=2")
+          return page([{ id: 7, first_name: "Second", last_name: "Worker" }], {
+            count: 2,
+            previous: api + eligibilityPath,
+          });
+      },
+    });
+    await waitFor(
+      () => expect(screen.queryByRole("option", { name: "Asha Worker · #6" })).not.toBeNull(),
+      { onTimeout: (error) => error },
+    );
+    expect(requests).toHaveBeenCalledWith(
+      api + eligibilityPath,
+      expect.objectContaining({ method: "GET", credentials: "include" }),
+    );
+    expect(requests).toHaveBeenCalledWith(
+      api + eligibilityPath + "?page=2",
+      expect.objectContaining({ method: "GET", credentials: "include" }),
+    );
+    expect(screen.getByRole("option", { name: "Second Worker · #7" })).toBeVisible();
+    expect(
+      screen.queryByText("No Field Workers are currently eligible for this grievance."),
+    ).not.toBeInTheDocument();
   });
 
   it("offers an assignment to a server-listed worker and shows the new attempt", async () => {

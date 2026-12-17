@@ -110,6 +110,35 @@ class FieldworkTests(FieldworkFixtures, TestCase):
         self.assertEqual(self.send(self.admin, self.grievance_url + "assignments/").data["count"], 1)
         self.assertEqual(self.send(self.citizen, self.grievance_url + "assignments/").status_code, 403)
 
+    def test_free_worker_with_matching_active_membership_is_listed_for_multiple_reviewed_grievances(self):
+        period = self.worker_membership.periods.get(ended_at__isnull=True)
+        self.assertTrue(self.officer.is_active)
+        self.assertTrue(self.worker.is_active)
+        self.assertEqual(self.worker.role, Role.FIELD_WORKER)
+        self.assertEqual(self.membership.department_id, self.worker_membership.department_id)
+        self.assertEqual(period.user_id, self.worker.pk)
+        self.assertIsNone(period.ended_at)
+        self.assertFalse(models.FieldAssignment.objects.filter(worker=self.worker, ended_at__isnull=True).exists())
+
+        grievances = [self.grievance, self.reviewed(), self.reviewed()]
+        for grievance in grievances:
+            with self.subTest(reference=grievance.reference):
+                self.assertEqual(grievance.status, models.GrievanceStatus.REVIEWED)
+                self.assertEqual(grievance.handling_department_id, self.worker_membership.department_id)
+                self.assertEqual(grievance.handling_jurisdiction_id, self.department.jurisdiction_id)
+                response = self.send(
+                    self.officer,
+                    f"officer/grievances/{grievance.reference}/eligible-field-workers/",
+                )
+                self.assertEqual(response.status_code, 200, response.data)
+                self.assertEqual(set(response.data), {"count", "results", "next", "previous"})
+                self.assertEqual(response.data["count"], 2)
+                self.assertEqual(
+                    {row["id"] for row in response.data["results"]},
+                    {self.worker.pk, self.replacement.pk},
+                )
+                self.assertIsNone(response.data["next"])
+
     def test_offer_requires_review_and_worker_eligibility(self):
         unreviewed = self.reviewed(review=False)
         result = self.send(self.officer, f"grievances/{unreviewed.reference}/assignments/", {"worker_id": self.worker.pk})
