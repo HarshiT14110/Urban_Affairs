@@ -53,6 +53,7 @@ import { Route as SuperAdminDashboardRouteImport } from './routes/super-admin.da
 import { Route as SuperAdminGrievancesRouteImport } from './routes/super-admin.grievances';
 import { Route as SuperAdminServiceAreasRouteImport } from './routes/super-admin.service-areas';
 import { Route as SuperAdminSettingsRouteImport } from './routes/super-admin.settings';
+import { Route as SuperAdminProfileRouteImport } from './routes/super-admin.profile';
 import { Route as SuperAdminSlaSettingsRouteImport } from './routes/super-admin.sla-settings';
 import { Route as CitizenGrievancesIndexRouteImport } from './routes/citizen.grievances.index';
 import { Route as CitizenGrievancesIdRouteImport } from './routes/citizen.grievances.$id';
@@ -307,6 +308,11 @@ const SuperAdminServiceAreasRoute = SuperAdminServiceAreasRouteImport.update({
     path: '/service-areas',
     getParentRoute: () => SuperAdminRoute,
 });
+const SuperAdminProfileRoute = SuperAdminProfileRouteImport.update({
+    id: '/profile',
+    path: '/profile',
+    getParentRoute: () => SuperAdminRoute,
+});
 const SuperAdminSettingsRoute = SuperAdminSettingsRouteImport.update({
     id: '/settings',
     path: '/settings',
@@ -435,6 +441,7 @@ const SuperAdminRouteChildren = {
     SuperAdminGrievancesRoute: SuperAdminGrievancesRoute,
     SuperAdminServiceAreasRoute: SuperAdminServiceAreasRoute,
     SuperAdminSettingsRoute: SuperAdminSettingsRoute,
+    SuperAdminProfileRoute: SuperAdminProfileRoute,
     SuperAdminSlaSettingsRoute: SuperAdminSlaSettingsRoute,
     SuperAdminIndexRoute: SuperAdminIndexRoute,
     SuperAdminDepartmentsIdRoute: SuperAdminDepartmentsIdRoute,

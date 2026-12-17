@@ -28,7 +28,7 @@ function FieldWorkerDashboard() {
   return (
     <div className="space-y-8">
       <PortalHeading eyebrow="Field Worker" title="Dashboard">
-        Welcome, {user.first_name || user.email}.
+        Welcome, {user.name}.
       </PortalHeading>
       <StatGrid
         stats={[

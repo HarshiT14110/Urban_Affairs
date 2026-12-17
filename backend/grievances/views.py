@@ -73,7 +73,7 @@ class GrievanceHistory(GrievanceAPI, generics.ListAPIView):
         events = grievance.events.order_by("id")
         if self.request.user.role == Role.CITIZEN:
             return events.filter(citizen_visible=True)
-        events = events.select_related("verification", "resolution", "routing_transfer")
+        events = events.select_related("actor", "verification", "resolution", "routing_transfer")
         if self.request.user.role == Role.OFFICER and grievance.current_transfer_id:
             return events.filter(department_id=grievance.handling_department_id)
         return events

@@ -17,6 +17,29 @@ class ReportTests(ResolutionFixtures, TestCase):
         self.client = APIClient()
         self.client.force_authenticate(self.admin)
 
+    def test_audit_displays_recorded_user_names_without_exposing_contact_or_credentials(self):
+        self.officer.first_name, self.officer.last_name = "Named", "Officer"
+        self.officer.save(update_fields=["first_name", "last_name"])
+        self.admin.first_name, self.admin.last_name = "Named", "Administrator"
+        self.admin.save(update_fields=["first_name", "last_name"])
+        self.worker.first_name, self.worker.last_name = "Named", "Worker"
+        self.worker.save(update_fields=["first_name", "last_name"])
+        self.route()
+        case = self.reviewed()
+        with self.assertNumQueries(2):
+            rows = self.client.get(AUDIT, {"reference": case.reference}).json()["results"]
+        self.assertIn("Named Officer", {row["actor_name"] for row in rows})
+        models.ConfigurationEvent.objects.create(actor=self.admin, object_type="organization.department",
+                                                 object_id=self.department.pk, before=None, after={})
+        with self.assertNumQueries(2):
+            config = self.client.get(AUDIT, {"source": "configuration"}).json()
+        self.assertEqual(config["results"][0]["actor_name"], "Named Administrator")
+        members = self.client.get(AUDIT, {"source": "membership_start"}).json()
+        self.assertIn("Named Worker", {row["user_name"] for row in members["results"]})
+        for email in (self.admin.email, self.officer.email, self.worker.email):
+            self.assertNotIn(email, str([rows, config, members]))
+        self.assertNotIn("password", str([rows, config, members]))
+
     def test_only_active_administrators_and_read_only(self):
         for path in (ANALYTICS, AUDIT):
             for actor in (None, self.citizen, self.worker, self.officer):

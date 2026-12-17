@@ -99,7 +99,7 @@ export function OfficerHistory({ reference }) {
   const entries = query.isSuccess
     ? query.data.map((event) => ({
         date: event.created_at,
-        actor: event.actor_role ? eventLabel(event.actor_role) : "System",
+        actor: event.actor_name || (event.actor_role ? eventLabel(event.actor_role) : "System"),
         type: event.kind,
         note: [
           eventLabel(event.kind),

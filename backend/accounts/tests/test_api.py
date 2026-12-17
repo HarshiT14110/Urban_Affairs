@@ -198,6 +198,33 @@ class StaffApiTests(TestCase):
     def authenticate(self, user):
         self.client.force_authenticate(user=user)
 
+    def test_all_four_roles_can_update_own_names_without_changing_security_or_membership(self):
+        for user in (self.citizen, self.officer, self.worker, self.admin):
+            with self.subTest(role=user.role):
+                if user.role in (Role.OFFICER, Role.FIELD_WORKER):
+                    activate_membership(user, self.department)
+                periods = list(user.department_membership_periods.values_list(
+                    "pk", "membership_id", "started_at", "ended_at",
+                ))
+                identity = (user.email, user.password, user.role, user.is_active, user.is_staff, user.is_superuser)
+                self.authenticate(user)
+                self.assertEqual(self.client.get(API + "auth/me/").json()["first_name"], "")
+                result = self.client.patch(API + "auth/me/", {
+                    "first_name": "  Updated  ", "last_name": "Person",
+                }, format="json")
+                self.assertEqual(result.status_code, 200, result.data)
+                self.assertEqual((result.data["first_name"], result.data["last_name"]), ("Updated", "Person"))
+                user.refresh_from_db()
+                self.assertEqual(user.get_full_name(), "Updated Person")
+                self.assertEqual(identity, (user.email, user.password, user.role, user.is_active,
+                                            user.is_staff, user.is_superuser))
+                self.assertEqual(periods, list(user.department_membership_periods.values_list(
+                    "pk", "membership_id", "started_at", "ended_at",
+                )))
+                self.assertEqual(self.client.patch(API + "auth/me/", {
+                    "role": Role.CITIZEN, "is_superuser": True,
+                }, format="json").status_code, 400)
+
     def test_staff_management_rejects_unauthenticated_and_all_other_roles(self):
         for user in (None, self.citizen, self.officer, self.worker):
             with self.subTest(user=user):

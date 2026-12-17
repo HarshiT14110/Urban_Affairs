@@ -244,7 +244,8 @@ export function OfficerAssignment({ grievance, department }) {
               {[...attempts.data].reverse().map((attempt) => (
                 <li key={attempt.reference} className="space-y-1 py-3">
                   <p className="font-semibold">
-                    {eventLabel(attempt.status)} · Field Worker #{attempt.worker}
+                    {eventLabel(attempt.status)} ·{" "}
+                    {attempt.worker_name || `Field Worker #${attempt.worker}`}
                   </p>
                   <p className="break-all font-mono text-xs text-muted-foreground">
                     {attempt.reference}

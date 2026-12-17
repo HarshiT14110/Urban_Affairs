@@ -385,6 +385,27 @@ describe("Officer operations", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("shows available names in authorised assignment and activity history", async () => {
+    open(detail, {
+      initial: { status: "awaiting_verification", fieldwork_anchor: anchor },
+      attempts: [{ ...submitted, worker_name: "Named Worker" }],
+      override(endpoint) {
+        if (endpoint === path + "history/")
+          return page([
+            {
+              kind: "intake_reviewed",
+              actor_role: "officer",
+              actor_name: "Named Officer",
+              created_at: date,
+              message: "Case reviewed.",
+            },
+          ]);
+      },
+    });
+    expect(await screen.findByText("Submitted · Named Worker")).toBeVisible();
+    expect(await screen.findByText(/Named Officer/)).toBeVisible();
+  });
+
   it("offers an assignment to a server-listed worker and shows the new attempt", async () => {
     const { state } = open(detail, { initial: { status: "intake_reviewed" } });
     expect(await screen.findByRole("option", { name: "Asha Worker · #6" })).toBeVisible();

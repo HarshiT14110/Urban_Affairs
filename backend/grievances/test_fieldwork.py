@@ -139,6 +139,23 @@ class FieldworkTests(FieldworkFixtures, TestCase):
                 )
                 self.assertIsNone(response.data["next"])
 
+    def test_staff_history_and_assignment_names_do_not_expose_staff_identity_to_citizen_history(self):
+        self.worker.first_name, self.worker.last_name = "Named", "Worker"
+        self.worker.save(update_fields=["first_name", "last_name"])
+        self.officer.first_name, self.officer.last_name = "Named", "Officer"
+        self.officer.save(update_fields=["first_name", "last_name"])
+        reference = self.attempt()
+        rows = self.send(self.officer, self.grievance_url + "assignments/").data["results"]
+        self.assertEqual(rows[0]["worker_name"], "Named Worker")
+        self.assertEqual(rows[0]["reference"], reference)
+        staff = self.send(self.officer, self.grievance_url + "history/").data["results"]
+        event = next(row for row in staff if row["kind"] == "assignment_offered")
+        self.assertEqual(event["actor_name"], "Named Officer")
+        citizen = self.send(self.citizen, self.grievance_url + "history/").data["results"]
+        self.assertTrue(all("actor_name" not in row for row in citizen))
+        self.assertNotIn("Named Officer", str(citizen))
+        self.assertNotIn("Named Worker", str(citizen))
+
     def test_offer_requires_review_and_worker_eligibility(self):
         unreviewed = self.reviewed(review=False)
         result = self.send(self.officer, f"grievances/{unreviewed.reference}/assignments/", {"worker_id": self.worker.pk})

@@ -116,6 +116,7 @@ class AuditFilters(DateRange):
 
 
 class WorkflowEntry(serializers.ModelSerializer):
+    actor_name = serializers.CharField(source="actor.get_full_name", read_only=True, default=None)
     grievance = serializers.UUIDField(source="grievance.reference")
     assignment = serializers.UUIDField(source="assignment.reference", default=None)
     verification = serializers.UUIDField(source="verification.reference", default=None)
@@ -128,12 +129,13 @@ class WorkflowEntry(serializers.ModelSerializer):
 
     class Meta:
         model = models.GrievanceEvent
-        fields = ("id", "created_at", "kind", "actor_id", "actor_role", "grievance", "department_id",
+        fields = ("id", "created_at", "kind", "actor_id", "actor_name", "actor_role", "grievance", "department_id",
                   "from_status", "to_status", "assignment", "verification", "resolution", "transfer",
                   "rejection_reason")
 
 
 class ConfigurationEntry(serializers.ModelSerializer):
+    actor_name = serializers.CharField(source="actor.get_full_name", read_only=True)
     kind = serializers.SerializerMethodField()
 
     def get_kind(self, event):
@@ -141,15 +143,16 @@ class ConfigurationEntry(serializers.ModelSerializer):
 
     class Meta:
         model = models.ConfigurationEvent
-        fields = ("id", "created_at", "actor_id", "kind", "object_type", "object_id")
+        fields = ("id", "created_at", "actor_id", "actor_name", "kind", "object_type", "object_id")
 
 
 class MembershipEntry(serializers.ModelSerializer):
+    user_name = serializers.CharField(source="user.get_full_name", read_only=True)
     department_id = serializers.IntegerField(source="membership.department_id")
 
     class Meta:
         model = MembershipPeriod
-        fields = ("id", "membership_id", "department_id", "user_id", "started_at", "ended_at")
+        fields = ("id", "membership_id", "department_id", "user_id", "user_name", "started_at", "ended_at")
 
 
 class AuditPagination(ListPagination):
@@ -169,19 +172,23 @@ class AuditLog(generics.ListAPIView):
         field = "created_at"
         if source == "workflow":
             records = models.GrievanceEvent.objects.select_related(
-                "grievance", "assignment", "verification", "resolution", "routing_transfer"
+                "actor", "grievance", "assignment", "verification", "resolution", "routing_transfer"
             ).only("id", "created_at", "kind", "actor_id", "actor_role", "department_id", "message",
                    "from_status", "to_status", "grievance__reference", "assignment__reference",
-                   "verification__reference", "resolution__reference", "routing_transfer__reference")
+                   "verification__reference", "resolution__reference", "routing_transfer__reference",
+                   "actor__first_name", "actor__last_name")
             if "actor_role" in params:
                 records = records.filter(actor_role=params["actor_role"])
             if "reference" in params:
                 records = records.filter(grievance__reference=params["reference"])
         elif source == "configuration":
-            records = models.ConfigurationEvent.objects.defer("after")
+            records = models.ConfigurationEvent.objects.select_related("actor").only(
+                "id", "created_at", "actor_id", "object_type", "object_id", "before",
+                "actor__first_name", "actor__last_name",
+            )
         else:
             field = "started_at" if source == "membership_start" else "ended_at"
-            records = MembershipPeriod.objects.select_related("membership").filter(**{field + "__isnull": False})
+            records = MembershipPeriod.objects.select_related("membership", "user").filter(**{field + "__isnull": False})
         return filters.apply(records, field).order_by("-" + field, "-pk")
 
     def get_serializer_class(self):

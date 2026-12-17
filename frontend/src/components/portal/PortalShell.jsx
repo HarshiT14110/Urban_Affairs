@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, Outlet, useNavigate } from "@tanstack/react-router";
 import { Bell, LogOut, Menu, X } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
+import { ROLES } from "@/auth/roles";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { PortalPlaceholder } from "@/components/portal/PortalPlaceholder";
@@ -105,7 +106,11 @@ export function PortalShell({ portalLabel, links, notificationsTo, unreadCount =
                 <span className="absolute right-0 top-0 h-2 w-2 rounded-full bg-destructive" />
               )}
             </Link>
-            <div className="flex items-center gap-2 border-l border-border pl-4">
+            <Link
+              to={ROLES[user.role].home.replace("/dashboard", "/profile")}
+              aria-label="My profile"
+              className="flex items-center gap-2 border-l border-border pl-4"
+            >
               <span className="flex h-8 w-8 items-center justify-center rounded-sm bg-sage text-sm font-bold">
                 {user.name
                   .split(" ")
@@ -113,7 +118,7 @@ export function PortalShell({ portalLabel, links, notificationsTo, unreadCount =
                   .join("")}
               </span>
               <span className="hidden text-sm font-semibold sm:block">{user.name}</span>
-            </div>
+            </Link>
           </div>
         </header>
         <main className="flex-1 px-5 py-8 sm:px-8 lg:px-12 lg:py-10">

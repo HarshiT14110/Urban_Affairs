@@ -3,6 +3,7 @@ import { Panel, PortalHeading } from "@/components/portal/PortalUI";
 import { useAuth } from "@/auth/AuthContext";
 import { WorkerFeedback } from "@/components/fieldworker/FieldWorkerLive";
 import { useWorkerQuery } from "@/lib/fieldWorkerApi";
+import { ProfileDetails } from "@/components/portal/ProfileDetails";
 export const Route = createFileRoute("/field-worker/profile")({
   head: () => ({
     meta: [
@@ -23,7 +24,7 @@ function FieldWorkerProfile() {
         <dl className="grid gap-5 p-5 sm:grid-cols-2">
           <div>
             <dt className="eyebrow">Name</dt>
-            <dd>{[user.first_name, user.last_name].filter(Boolean).join(" ") || "Unavailable"}</dd>
+            <dd>{user.name}</dd>
           </div>
           <div>
             <dt className="eyebrow">Email</dt>
@@ -44,6 +45,9 @@ function FieldWorkerProfile() {
           </div>
         </dl>
       </Panel>
+      <div className="mt-8">
+        <ProfileDetails />
+      </div>
     </>
   );
 }

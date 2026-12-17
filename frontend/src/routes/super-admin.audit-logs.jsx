@@ -105,7 +105,8 @@ function Entry({ source, row }) {
         </time>
       </td>
       <td>
-        {row.actor_id ? (words(row.actor_role) || "User") + " #" + row.actor_id : "Not recorded"}
+        {row.actor_name ||
+          (row.actor_id ? (words(row.actor_role) || "User") + " #" + row.actor_id : "Not recorded")}
       </td>
       <td>{words(row.kind ?? source)}</td>
       <td className="font-semibold">
@@ -154,7 +155,7 @@ function Entry({ source, row }) {
           "Configuration record"
         ) : (
           <>
-            Member #{row.user_id} · Department #{row.department_id}
+            {row.user_name || `Member #${row.user_id}`} · Department #{row.department_id}
           </>
         )}
       </td>

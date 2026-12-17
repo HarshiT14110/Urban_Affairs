@@ -134,6 +134,25 @@ it("paginates original audit events and resets the page when filters change", as
   expect(screen.queryByText("Internal explanation")).toBeNull();
 });
 
+it("uses the recorded actor name in the restricted audit feed", async () => {
+  openReport("audit-logs", () =>
+    page([
+      {
+        id: 11,
+        actor_id: 6,
+        actor_role: "officer",
+        actor_name: "Named Officer",
+        kind: "intake_reviewed",
+        grievance: "test-reference",
+        to_status: "intake_reviewed",
+        created_at: timestamp,
+      },
+    ]),
+  );
+  expect(await screen.findByText("Named Officer")).toBeVisible();
+  expect(screen.queryByText("Officer #6")).not.toBeInTheDocument();
+});
+
 it.each([
   ["analytics", "analytics"],
   ["audit-logs", "audit records"],

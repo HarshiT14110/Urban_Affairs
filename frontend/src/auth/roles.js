@@ -7,6 +7,15 @@ export const ROLES = {
 
 export class InvalidProfileError extends Error {}
 
+export function displayName(profile) {
+  const name = [profile?.first_name, profile?.last_name]
+    .filter((part) => typeof part === "string")
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .join(" ");
+  return name || profile?.email || "";
+}
+
 export function normalizeProfile(profile) {
   if (!profile || !Object.hasOwn(ROLES, profile.role)) {
     throw new InvalidProfileError("Your account has no supported portal role.");
@@ -15,8 +24,7 @@ export function normalizeProfile(profile) {
     throw new InvalidProfileError("The server did not return a valid account profile.");
   }
   const { id, email, role, first_name, last_name } = profile;
-  const name = [first_name, last_name].filter(Boolean).join(" ").trim();
-  return { id, email, role, first_name, last_name, name: name || email };
+  return { id, email, role, first_name, last_name, name: displayName(profile) };
 }
 
 export function portalDestination(role, redirect) {

@@ -1,6 +1,6 @@
 import { QueryClient } from "@tanstack/react-query";
 import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/react-router";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { resetApiSession } from "@/lib/api";
 import { routeTree } from "@/routeTree.gen";
@@ -65,6 +65,59 @@ async function fillReset(token = "fixture-token", password = freshPassword) {
 }
 
 afterEach(() => vi.unstubAllGlobals());
+
+const portalProfiles = [
+  ["citizen", "/citizen/profile"],
+  ["officer", "/officer/profile"],
+  ["field_worker", "/field-worker/profile"],
+  ["administrator", "/super-admin/profile"],
+];
+
+it.each(portalProfiles)(
+  "shows and updates the %s name through the existing own-profile API",
+  async (role, path) => {
+    let profile = { ...citizen, role, first_name: "Existing", last_name: "Person" };
+    const { fetch } = open(path, (endpoint, options) => {
+      if (endpoint === me && options.method === "PATCH")
+        profile = { ...profile, ...JSON.parse(options.body) };
+      if (endpoint === me) return json(profile);
+      if (endpoint === "departments/" || endpoint.startsWith("notifications/"))
+        return json({ count: 0, results: [], next: null, previous: null });
+    });
+    const edit = await screen.findByRole("button", { name: "Edit profile" });
+    const header = within(screen.getByRole("banner"));
+    expect(header.getByText("Existing Person")).toBeVisible();
+    expect(header.queryByText(profile.email)).not.toBeInTheDocument();
+    expect(header.getByRole("link", { name: "My profile" })).toHaveAttribute("href", path);
+    fireEvent.click(edit);
+    expect(screen.getByLabelText("First name")).toHaveValue("Existing");
+    expect(screen.getByLabelText("Last name")).toHaveValue("Person");
+    fill("First name", " Updated ");
+    fill("Last name", "Person");
+    click("Save changes");
+    expect(await screen.findByText("Profile updated.")).toBeVisible();
+    await waitFor(() => expect(header.getByText("Updated Person")).toBeVisible());
+    expect(JSON.parse(requests(fetch, me, "PATCH")[0][1].body)).toEqual({
+      first_name: "Updated",
+      last_name: "Person",
+    });
+    expect(profile.role).toBe(role);
+    expect(screen.getAllByText(profile.email).length).toBeGreaterThan(0);
+  },
+);
+
+it.each(portalProfiles)(
+  "uses an email fallback for an existing unnamed %s account",
+  async (role, path) => {
+    open(path, (endpoint) => {
+      if (endpoint === me) return json({ ...citizen, role, first_name: "  ", last_name: "" });
+      if (endpoint === "departments/" || endpoint.startsWith("notifications/"))
+        return json({ count: 0, results: [], next: null, previous: null });
+    });
+    await screen.findByRole("button", { name: "Edit profile" });
+    expect(within(screen.getByRole("banner")).getByText(citizen.email)).toBeVisible();
+  },
+);
 
 it.each(["resident@example.test", "unknown@example.test"])(
   "shows the same generic reset acknowledgement for %s",

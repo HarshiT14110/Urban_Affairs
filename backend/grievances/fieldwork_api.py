@@ -83,12 +83,13 @@ class CompletionOutput(serializers.ModelSerializer):
 
 
 class AssignmentOutput(serializers.ModelSerializer):
+    worker_name = serializers.CharField(source="worker.get_full_name", read_only=True)
     previous = serializers.UUIDField(source="previous.reference", allow_null=True)
     completion = CompletionOutput(read_only=True)
 
     class Meta:
         model = models.FieldAssignment
-        fields = ("reference", "status", "worker", "membership_period", "assigned_by", "previous", "offered_at",
+        fields = ("reference", "status", "worker", "worker_name", "membership_period", "assigned_by", "previous", "offered_at",
                   "accepted_at", "started_at", "ended_at", "completion")
 
 
@@ -149,7 +150,7 @@ class AssignmentCollection(GrievanceAPI, generics.ListAPIView):
         attempts = grievance.assignments.all()
         if self.request.user.role == Role.OFFICER:
             attempts = attempts.filter(membership_period__membership__department_id=grievance.handling_department_id)
-        return attempts.select_related("previous", "completion").prefetch_related(
+        return attempts.select_related("worker", "previous", "completion").prefetch_related(
             "completion__photos__evidence__upload"
         ).order_by("id")
 

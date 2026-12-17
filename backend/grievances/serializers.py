@@ -123,6 +123,7 @@ class HistoryOutput(serializers.ModelSerializer):
 
 
 class StaffHistoryOutput(HistoryOutput):
+    actor_name = serializers.CharField(source="actor.get_full_name", read_only=True, default=None)
     verification = serializers.SerializerMethodField()
     resolution = serializers.SerializerMethodField()
     routing_transfer = serializers.SerializerMethodField()
@@ -157,7 +158,7 @@ class StaffHistoryOutput(HistoryOutput):
         return data
 
     class Meta(HistoryOutput.Meta):
-        fields = (*HistoryOutput.Meta.fields, "actor", "actor_role", "department", "rejection_rule", "assignment",
+        fields = (*HistoryOutput.Meta.fields, "actor", "actor_name", "actor_role", "department", "rejection_rule", "assignment",
                   "verification", "resolution", "routing_transfer", "details")
         read_only_fields = fields
 

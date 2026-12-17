@@ -4,6 +4,7 @@ import { PortalHeading, Panel } from "@/components/portal/PortalUI";
 import { OfficerFeedback } from "@/components/staff/OfficerOperationsUI";
 import { Fact } from "@/components/staff/OfficerWorkflow";
 import { useOfficerQuery } from "@/lib/officerApi";
+import { ProfileDetails } from "@/components/portal/ProfileDetails";
 
 export const Route = createFileRoute("/officer/profile")({
   head: () => ({ meta: [{ title: "Profile — Department Officer · Urban Affairs" }] }),
@@ -32,6 +33,9 @@ function OfficerProfile() {
         </dl>
         <OfficerFeedback query={departments} label="your department" />
       </Panel>
+      <div className="mt-8">
+        <ProfileDetails />
+      </div>
     </>
   );
 }

@@ -8,6 +8,7 @@ import {
   Settings,
   Timer,
   Users,
+  UserRound,
 } from "lucide-react";
 import {
   CartesianGrid,
@@ -35,6 +36,7 @@ const LINKS = [
   { label: "Analytics", to: "/super-admin/analytics", icon: BarChart3 },
   { label: "Audit Logs", to: "/super-admin/audit-logs", icon: ScrollText },
   { label: "Platform Settings", to: "/super-admin/settings", icon: Settings },
+  { label: "Profile", to: "/super-admin/profile", icon: UserRound },
 ];
 
 export function SuperAdminLayout() {
