@@ -8,6 +8,7 @@ import { routeTree } from "@/routeTree.gen";
 const prefix = "/api/v1/";
 const register = "auth/register/";
 const verify = "auth/verify-email/";
+const acceptInvitation = "auth/invitations/accept/";
 const email = "resident@example.test";
 const citizen = { id: 23, email, first_name: "", last_name: "", role: "citizen" };
 const password = "Civic-test-only-31";
@@ -167,6 +168,52 @@ describe("Citizen account onboarding", () => {
       "aria-invalid",
       "true",
     );
+  });
+
+  it("lets an invited staff member select invitation acceptance instead of Citizen verification", async () => {
+    const { fetch, router } = browser("/register?step=verify", (endpoint) => {
+      if (endpoint === acceptInvitation) return new Response(null, { status: 204 });
+    });
+    fireEvent.click(await screen.findByRole("link", { name: "Accept a staff invitation" }));
+    expect(await screen.findByRole("heading", { name: "Accept staff invitation." })).toBeVisible();
+    expect(router.state.location.search).toMatchObject({ step: "staff-invite" });
+    fill("Account ID", uid);
+    fill("One-time token", token);
+    fillPassword();
+    fireEvent.click(screen.getByRole("button", { name: "Accept invitation" }));
+    expect(await screen.findByRole("heading", { name: "Invitation accepted." })).toBeVisible();
+    expect(calls(fetch, acceptInvitation)).toHaveLength(1);
+    const [, options] = calls(fetch, acceptInvitation)[0];
+    expect(JSON.parse(options.body)).toEqual({ uid, token, password });
+    expect(options.credentials).toBe("include");
+    expect(options.headers["X-CSRFToken"]).toBe("mock-csrf");
+    expect(calls(fetch, verify)).toHaveLength(0);
+    expect(calls(fetch, register)).toHaveLength(0);
+    expect(calls(fetch, "auth/login/")).toHaveLength(0);
+    expect(screen.getByRole("link", { name: "Go to login" })).toHaveAttribute("href", "/login");
+  });
+
+  it("preserves staff invitation mode after removing token query parameters and validates password confirmation", async () => {
+    const { fetch, router } = browser(
+      `/register?step=staff-invite&uid=${uid}&token=${token}`,
+      (endpoint) => {
+        if (endpoint === acceptInvitation) return new Response(null, { status: 204 });
+      },
+    );
+    expect(await screen.findByLabelText("Account ID")).toHaveValue(uid);
+    await waitFor(() => expect(router.state.location.searchStr).toBe("?step=staff-invite"));
+    expect(screen.getByLabelText("One-time token")).toHaveValue(token);
+    fill("Password", password);
+    fill("Confirm password", "Different-mock-password-31");
+    fireEvent.click(screen.getByRole("button", { name: "Accept invitation" }));
+    expect(calls(fetch, acceptInvitation)).toHaveLength(0);
+    expect(screen.getByLabelText("Confirm password")).toHaveAttribute("aria-invalid", "true");
+    fill("Confirm password", password);
+    fireEvent.click(screen.getByRole("button", { name: "Accept invitation" }));
+    expect(await screen.findByRole("heading", { name: "Invitation accepted." })).toBeVisible();
+    expect(calls(fetch, acceptInvitation)).toHaveLength(1);
+    expect(JSON.parse(calls(fetch, acceptInvitation)[0][1].body)).toEqual({ uid, token, password });
+    expect(calls(fetch, verify)).toHaveLength(0);
   });
 
   it.each(["invalid", "expired", "already-used"])("offers recovery for an %s token", async () => {

@@ -281,6 +281,17 @@ function OnboardingForm({ verifying, invitation, uid, token }) {
                   : "Create citizen account"}
           </Button>
           <div className="space-y-2 text-center text-base text-charcoal/80">
+            {verifying && !invitation && (
+              <p>
+                <Link
+                  to="/register"
+                  search={{ step: "staff-invite" }}
+                  className="font-semibold underline underline-offset-4"
+                >
+                  Accept a staff invitation
+                </Link>
+              </p>
+            )}
             {!invitation && (
               <Link
                 to="/register"
