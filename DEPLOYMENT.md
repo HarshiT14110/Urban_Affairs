@@ -18,7 +18,8 @@ MySQL protocol client used by mysqlclient; the database server remains MySQL.
 The container runs as UID 10001 with supplementary group 1000 so it can read Render's runtime
 secret files without running as root. No secret files are copied into the image.
 
-The default command is
+The default command is `python start_production.py`. It runs the optional,
+explicitly enabled first-Administrator bootstrap, then replaces itself with
 `gunicorn --config gunicorn.conf.py config.production_wsgi:application`.
 It starts exactly one synchronous worker on `0.0.0.0:$PORT` (default 3000).
 Worker recycling bounds accumulated process growth; it is not a hard memory cap.
@@ -251,7 +252,7 @@ against an isolated MySQL database. No fit within 256 MB is claimed until measur
    creation can trigger the first deployment, so do not create it prematurely.
    Keep automatic deploys disabled until configuration and migrations are ready.
    Leave Docker Command unset to retain the image CMD, or use exactly
-   `gunicorn --config gunicorn.conf.py config.production_wsgi:application`.
+   `python start_production.py`. A direct Gunicorn override bypasses bootstrap.
    Do not configure a pre-deploy migration command. Use the exact
    HarshiT14110/Urban_Affairs repository rather than inferring the local origin.
 2. Configure the Azure CA file and runtime environment. Confirm the effective
@@ -281,7 +282,76 @@ against an isolated MySQL database. No fit within 256 MB is claimed until measur
    separate authorization. Do not copy local/synthetic data automatically.
 9. Test all four portals, secure sessions, CSRF and email delivery through HTTPS.
 
-Existing migrations, email collation, application models and workflow services
-are unchanged. The 21-migration chain has not been applied to Azure by this
-preparation. Azure TLS/grants/packet limits, migrations, proxy behavior, email
-delivery, upload persistence and all four portals remain live acceptance gates.
+The migration-preparation steps above describe the original release procedure.
+The separately approved Azure execution on 17 December 2026 completed all 21
+migrations and verified 41 tables. The bootstrap below adds no schema changes.
+Email delivery, authenticated portal workflows and upload acceptance still need
+live verification with authorized accounts and configured operating records.
+
+## Temporary first-Administrator bootstrap on Render Free
+
+This is a deliberate Django **superuser** with application role `administrator`,
+`is_active=True`, `is_staff=True`, and `is_superuser=True`, created through the
+existing `User.objects.create_superuser()` manager. It does not add a fifth role.
+It is more privileged than an ordinary application Administrator; existing staff
+APIs intentionally refuse to modify Django privilege-bearing accounts.
+
+The command validates and normalizes the email, applies Django's configured
+password validators and hashes the password. It never prints the email, password
+or hash. It refuses an existing email without promoting, activating or resetting
+that account, and refuses creation if any Administrator or superuser already
+exists, including an inactive Administrator. No migrations or business records
+are created. A bounded, database-specific MySQL advisory lock serializes competing
+bootstrap processes, with an atomic account insert. SQLite support is restricted
+to the isolated in-memory tests; its tests do not prove MySQL concurrency.
+
+1. **Review first.** Publish the reviewed bootstrap changes only after approval.
+   Use the existing `Urban_Affairs` Render service and Azure database; do not create
+   another service/database. Leave Docker Command empty so the image's
+   `python start_production.py` runs. Preserve auto-deploy **Off**, the existing
+   database/TLS/environment configuration, and the normal Gunicorn settings.
+2. Open the existing service's **Environment → Edit** page and add exactly:
+
+   | Name | Value |
+   | --- | --- |
+   | `BOOTSTRAP_ADMIN_ENABLED` | `true` (exact lowercase spelling) |
+   | `BOOTSTRAP_ADMIN_EMAIL` | The owner's chosen real Administrator email |
+   | `BOOTSTRAP_ADMIN_PASSWORD` | A strong unique password entered directly into Render |
+
+   Store the password in the owner's password manager. Never paste it into chat,
+   a command argument, Git, build arguments, documentation, or a project file.
+   Choose **Save only**. Do not reuse the database password.
+3. Under **Manual Deploy → Deploy latest commit**, deploy the approved bootstrap
+   commit on `main`. The startup wrapper runs `bootstrap_admin` before Gunicorn
+   only when the flag is exactly `true`. Wait for the log message
+   `Administrator bootstrap created one active Administrator superuser.` and a
+   healthy/live deployment. Bootstrap credentials are removed from the process
+   environment before Gunicorn is executed. The normal startup never migrates.
+4. Verify through `https://urban-affairs.onrender.com/login`: sign in using the
+   chosen email/password, confirm the Administrator dashboard opens, and confirm
+   the authenticated `/api/v1/auth/me/` response reports `role: administrator`.
+   Do not share session cookies or credentials. This bootstrap does not send
+   email or demonstrate Brevo delivery.
+5. **Immediately remove all three bootstrap variables** from Render Environment.
+   Use **Save only**, then manually deploy the same approved commit with the
+   variables absent. Verify the site and Administrator login still work. Keep
+   the account; do not delete or reset it. Removing the variables and deploying
+   ensures later restarts do not run bootstrap and no bootstrap password remains
+   in the current service environment. Render may retain historical deployment
+   configuration; do not roll back to a bootstrap-enabled deployment. This does
+   not claim to erase provider history. No source rollback is needed: the command
+   is inert with the flag absent. Its code can be removed in a later reviewed
+   change if desired.
+6. **Failure handling:** a refusal or unexpected error stops the new instance
+   before Gunicorn starts. Render may continue serving the previous deployment;
+   that does not mean provisioning succeeded. Do not repeatedly redeploy with
+   the flag enabled. If an account already exists, no overwrite occurs. Inspect
+   its state with authorized read-only access, remove all bootstrap variables,
+   and redeploy normally. A rerun after successful creation intentionally refuses
+   instead of resetting credentials. Never delete an existing account to retry.
+
+No bootstrap HTTP endpoint is exposed. Other registration, email verification,
+password-reset, membership and portal workflows are unchanged. If the schema is
+missing, credentials are invalid or the MySQL advisory lock cannot be obtained,
+startup fails; the wrapper does not create tables, apply migrations or change
+grants to work around the failure.

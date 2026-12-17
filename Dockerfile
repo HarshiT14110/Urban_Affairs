@@ -32,4 +32,5 @@ COPY --from=frontend --chown=app:app /build/frontend/dist /app/frontend/dist
 USER app
 EXPOSE 3000
 # Schema changes are a separate, explicitly approved operation.
-CMD ["gunicorn", "--config", "gunicorn.conf.py", "config.production_wsgi:application"]
+# Startup never migrates; the optional Administrator bootstrap fails closed.
+CMD ["python", "start_production.py"]
