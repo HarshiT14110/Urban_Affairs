@@ -41,8 +41,8 @@ REVIEWED_MIGRATIONS = (
     (('auth', '0010_alter_group_name_max_length'), '0963ed6498ac0b3a8430b6ca34c1b4a4b1d5f55b43d3db902f15a03ff74b14cd', (('auth', '0009_alter_user_last_name_max_length'),), ('AlterField',)),
     (('auth', '0011_update_proxy_permissions'), '85a5dde708dc4b6111e1bc71ce723ecfba7b1f8aedecfd130900ff7782765436', (('auth', '0010_alter_group_name_max_length'), ('contenttypes', '0002_remove_content_type_name')), ('RunPython',)),
     (('auth', '0012_alter_user_first_name_max_length'), '6cefbc9f80903763ff8492a537a22836ef69f2227e19d402509b8099d2baecb0', (('auth', '0011_update_proxy_permissions'),), ('AlterField',)),
-    (('accounts', '0001_initial'), '903ee319826c8dbb25d201c3ceff6b95cf8c5d5671098525c4f43d502c41f376', (('auth', '0012_alter_user_first_name_max_length'),), ('CreateModel',)),
-    (('organization', '0001_initial'), '7b465db21b5761fd65fcd7eee95e83d20a1b9c5f0a6478ab24a0f4adf8240fbe', (('accounts', '0001_initial'),), ('CreateModel', 'CreateModel', 'CreateModel', 'CreateModel', 'AddConstraint', 'AddConstraint', 'AddConstraint', 'AddConstraint', 'AddConstraint')),
+    (('accounts', '0001_initial'), 'a83f80b0d6dbb9452b486fda78f370b2933a00150a5a7f03c5dbea34f786f892', (('auth', '0012_alter_user_first_name_max_length'),), ('CreateModel',)),
+    (('organization', '0001_initial'), 'eca55894ff6367882999c15fbf1c09f3bd300ec6f8cb20c0684dab02c25c6ca0', (('accounts', '0001_initial'),), ('CreateModel', 'CreateModel', 'CreateModel', 'CreateModel', 'AddConstraint', 'AddConstraint', 'AddConstraint', 'AddConstraint', 'AddConstraint')),
     (('sessions', '0001_initial'), '2aa438e2393ee5135c4dda94bfde65fd49e8300f1c3f93bed25ae3a09f2f69b9', (), ('CreateModel',)),
 )
 REVIEWED_DDL = frozenset("""
@@ -61,7 +61,7 @@ ALTER TABLE `auth_group_permissions` ADD CONSTRAINT `auth_group_permissions_grou
 ALTER TABLE `auth_group_permissions` ADD CONSTRAINT `auth_group_permissio_permission_id_84c5c92e_fk_auth_perm` FOREIGN KEY (`permission_id`) REFERENCES `auth_permission` (`id`)
 ALTER TABLE `auth_permission` MODIFY `name` varchar(255) NOT NULL
 ALTER TABLE `auth_group` MODIFY `name` varchar(150) NOT NULL
-CREATE TABLE `accounts_user` (`id` bigint AUTO_INCREMENT NOT NULL PRIMARY KEY, `password` varchar(128) NOT NULL, `last_login` datetime(6) NULL, `is_superuser` bool NOT NULL, `first_name` varchar(150) NOT NULL, `last_name` varchar(150) NOT NULL, `is_staff` bool NOT NULL, `is_active` bool NOT NULL, `date_joined` datetime(6) NOT NULL, `email` varchar(254) COLLATE `utf8mb4_0900_as_ci` NOT NULL UNIQUE, `role` varchar(20) NOT NULL, CONSTRAINT `accounts_user_valid_role` CHECK (HEX(`role`) IN ('636974697A656E', '6F666669636572', '6669656C645F776F726B6572', '61646D696E6973747261746F72')), CONSTRAINT `accounts_user_superuser_requires_admin_staff` CHECK ((`is_superuser` = b'0' OR (`is_staff` = b'1' AND HEX(`role`) = '61646D696E6973747261746F72'))))
+CREATE TABLE `accounts_user` (`id` bigint AUTO_INCREMENT NOT NULL PRIMARY KEY, `password` varchar(128) NOT NULL, `last_login` datetime(6) NULL, `is_superuser` bool NOT NULL, `first_name` varchar(150) NOT NULL, `last_name` varchar(150) NOT NULL, `is_staff` bool NOT NULL, `is_active` bool NOT NULL, `date_joined` datetime(6) NOT NULL, `email` varchar(254) COLLATE `utf8mb4_0900_as_ci` NOT NULL UNIQUE, `role` varchar(20) NOT NULL, CONSTRAINT `accounts_user_valid_role` CHECK (CAST(HEX(`role`) AS BINARY) IN ('636974697A656E', '6F666669636572', '6669656C645F776F726B6572', '61646D696E6973747261746F72')), CONSTRAINT `accounts_user_superuser_requires_admin_staff` CHECK ((`is_superuser` = b'0' OR (`is_staff` = b'1' AND CAST(HEX(`role`) AS BINARY) = '61646D696E6973747261746F72'))))
 CREATE TABLE `accounts_user_groups` (`id` bigint AUTO_INCREMENT NOT NULL PRIMARY KEY, `user_id` bigint NOT NULL, `group_id` integer NOT NULL)
 CREATE TABLE `accounts_user_user_permissions` (`id` bigint AUTO_INCREMENT NOT NULL PRIMARY KEY, `user_id` bigint NOT NULL, `permission_id` integer NOT NULL)
 ALTER TABLE `accounts_user_groups` ADD CONSTRAINT `accounts_user_groups_user_id_group_id_59c0b32f_uniq` UNIQUE (`user_id`, `group_id`)
@@ -77,7 +77,7 @@ CREATE TABLE `organization_servicearea` (`id` bigint AUTO_INCREMENT NOT NULL PRI
 ALTER TABLE `organization_departmentmembership` ADD CONSTRAINT `organization_membership_user_department_unique` UNIQUE (`user_id`, `department_id`)
 ALTER TABLE `organization_membershipperiod` ADD CONSTRAINT `organization_membershipperiod_one_active_per_user` UNIQUE (`active_user_key`)
 ALTER TABLE `organization_membershipperiod` ADD CONSTRAINT `organization_membershipperiod_end_after_start` CHECK ((`ended_at` IS NULL OR `ended_at` >= (`started_at`)))
-ALTER TABLE `organization_servicearea` ADD CONSTRAINT `organization_servicearea_valid_type` CHECK (HEX(`area_type`) IN ('63697479', '7A6F6E65', '77617264'))
+ALTER TABLE `organization_servicearea` ADD CONSTRAINT `organization_servicearea_valid_type` CHECK (CAST(HEX(`area_type`) AS BINARY) IN ('63697479', '7A6F6E65', '77617264'))
 ALTER TABLE `organization_servicearea` ADD CONSTRAINT `organization_servicearea_parent_required_by_type` CHECK (((`area_type` = 'city' AND `parent_id` IS NULL) OR (`area_type` IN ('zone', 'ward') AND `parent_id` IS NOT NULL)))
 ALTER TABLE `organization_departmentmembership` ADD CONSTRAINT `organization_departm_department_id_35b59a2f_fk_organizat` FOREIGN KEY (`department_id`) REFERENCES `organization_department` (`id`)
 ALTER TABLE `organization_departmentmembership` ADD CONSTRAINT `organization_departm_user_id_54a80717_fk_accounts_` FOREIGN KEY (`user_id`) REFERENCES `accounts_user` (`id`)

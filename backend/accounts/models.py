@@ -3,6 +3,7 @@ from django.db import models
 from django.db.models.lookups import Exact, In
 
 from .managers import UserManager
+from .expressions import HexBytes
 
 
 class Role(models.TextChoices):
@@ -13,7 +14,7 @@ class Role(models.TextChoices):
 
 
 # HEX compares role bytes even under a case-insensitive MySQL collation.
-_role_bytes = models.Func("role", function="HEX", output_field=models.CharField())
+_role_bytes = HexBytes("role")
 _role_codes = {value: value.encode("ascii").hex().upper() for value in Role.values}
 
 

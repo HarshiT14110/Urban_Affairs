@@ -4,6 +4,7 @@ from django.db import models, router, transaction
 from django.db.models.lookups import In
 from django.utils import timezone
 
+from accounts.expressions import HexBytes
 from accounts.models import Role
 
 
@@ -212,7 +213,7 @@ class ServiceArea(CodedRecord):
         constraints = [
             models.CheckConstraint(
                 condition=In(
-                    models.Func("area_type", function="HEX", output_field=models.CharField()),
+                    HexBytes("area_type"),
                     [value.encode("ascii").hex().upper() for value in AreaType.values],
                 ),
                 name="organization_servicearea_valid_type",

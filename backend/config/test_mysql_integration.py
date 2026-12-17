@@ -330,17 +330,24 @@ class MigrationReviewTests(TestCase):
         self.assertSetEqual(set(statements), mysql_it.REVIEWED_DDL)
 
         accounts_ddl, = (sql for sql in statements if sql.startswith("CREATE TABLE `accounts_user` "))
-        self.assertIn("CHECK ((`is_superuser` = b'0' OR (`is_staff` = b'1' AND HEX(`role`)", accounts_ddl)
+        self.assertIn("CHECK ((`is_superuser` = b'0' OR (`is_staff` = b'1' AND CAST(HEX(`role`) AS BINARY)", accounts_ddl)
         old_ddl = accounts_ddl.replace("`is_superuser` = b'0'", "`is_superuser` = 0").replace(
             "`is_staff` = b'1'", "`is_staff` = 1"
         )
         self.assertNotIn(old_ddl, mysql_it.REVIEWED_DDL)
+        collation_unsafe_ddl = accounts_ddl.replace(
+            "CAST(HEX(`role`) AS BINARY)", "HEX(`role`)"
+        )
+        self.assertNotIn(collation_unsafe_ddl, mysql_it.REVIEWED_DDL)
         execute = MagicMock()
         context = {"connection": connection}
         with base.forward_migration_sql(connection):
             for sql in statements:
                 base.guard_sql(execute, sql, None, False, context)
-            for unreviewed in (old_ddl, accounts_ddl.replace("`is_staff` = b'1'", "`is_staff` = b'0'")):
+            for unreviewed in (
+                old_ddl, collation_unsafe_ddl,
+                accounts_ddl.replace("`is_staff` = b'1'", "`is_staff` = b'0'"),
+            ):
                 with self.assertRaises(mysql_it.IntegrationSafetyError):
                     base.guard_sql(execute, unreviewed, None, False, context)
         self.assertEqual(execute.call_count, 40)
